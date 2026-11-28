@@ -1,9 +1,8 @@
 /**
  * @file    main.cpp
  * @author  Zavian
- * @version v0.0.1-beta.2
- * @date    20261025
- * @brief   程序入口
+ * @version v0.0.3
+ * @date    20261128
  */
 
 
@@ -21,7 +20,8 @@
 #include <shobjidl.h>
 #include <fstream>
 #include <filesystem>
-
+#include <shlobj.h>  
+#pragma comment(lib, "Shell32.lib")
 
 #ifdef _WIN32
 #include <direct.h>
@@ -32,8 +32,39 @@
 #endif
 
 
+#include <shlwapi.h>
+
+
+
+#pragma comment(lib, "Shlwapi.lib")
+
+
+
+
 // ============ 工具函数 ============
 
+
+bool OpenAndSelectFile(const std::wstring& filePath) {
+    // 1. 初始化 COM（若线程已初始化，RPC_E_CHANGED_MODE 也视为可用）
+    HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const bool bNeedUninit = SUCCEEDED(hr);
+    if (FAILED(hr) && hr != RPC_E_CHANGED_MODE) {
+        return false;
+    }
+
+    bool bResult = false;
+    PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(filePath.c_str());
+    if (pidl) {
+        // cidl = 0：pidl 即完整项，API 自动打开父目录并选中它
+        bResult = SUCCEEDED(SHOpenFolderAndSelectItems(pidl, 0, NULL, 0));
+        ILFree(pidl);
+    }
+
+    if (bNeedUninit) {
+        CoUninitialize();
+    }
+    return bResult;
+}
 
 std::string getCurrentDir() {
     char buffer[1024];
@@ -147,7 +178,7 @@ std::pair<bool, std::string> selectFile() {
     ofn.nMaxFile = MAX_PATH;
     ofn.lpstrFilter =
         L"视频文件（*.mp4;*.mkv;*.avi;*.mov;*.wmv;*.flv;*.webm;*.m4v;*.mpg;*.mpeg;*.ts;*.m2ts;*.3gp;*.ogv;*.rm;*.rmvb;*.asf）\0"
-        L"*.mp4;*.mkv;*.avi;*.mov;*.wmv;*.flv;*.webm;*.m4v;*.mpg;*.mpeg;*.ts;*.m2ts;*.3gp;*.ogv;*.rm;*.rmvb;*.asf\0"
+        L"*.mp4;*.mkv;*.avi;*.mov;*.wmv;*.flv;*.webm;*.m4v;*.mpg;*.mpeg;*.ts;*.m2ts;*.3gp;*.ogv;*.rm;*.rmvb;*.mp5;*.asf\0"
         L"所有文件（*.*）\0*.*\0\0";
     ofn.nFilterIndex = 1;
     ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_EXPLORER;
@@ -207,8 +238,8 @@ std::pair<bool, std::string> canRunFFmpeg() {
         GetExitCodeProcess(pi.hProcess, &exitCode);
     }
 
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess); //释放
+    CloseHandle(pi.hThread); //释放
 
     if (exitCode != 0)
         return { false, "" };
@@ -276,14 +307,17 @@ std::pair<bool, std::string> canRunFFprobe() {
 // ============ 主流程 ============
 
 int main() {
+
+    std::string cmd;
+
     // utf8
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 
-    std::string CurrentDir;
+    std::string CurrentDir; 
     CurrentDir = getCurrentDir();
 
-
+    //版本信息
     std::cout << app.name << " Ver" << app.version
         << " (build:" << app.build << ")" << std::endl;
 
@@ -305,11 +339,14 @@ int main() {
         std::cout << "FFprobe 版本 ：" << fpVer << std::endl;
     }
 
-    // --- 选择源文件（带确认循环）---
+
+    std::cout << "\n************************************************************\n" << std::endl;
+
+    // 选择源文件
     std::string filename;
     std::string outFolder;
     std::string args= "-version";
-
+    std::string otput;
     // 选择源文件与输出目录
     while (true) {
         HRESULT hr = CoInitialize(nullptr);
@@ -324,14 +361,14 @@ int main() {
         }
         filename = path;
         std::cout << "源文件：" << path << std::endl;
-        // --- COM 初始化（必须在 SelectFolder 之前）---
+        //COM 初始化
         hr = CoInitialize(nullptr);
         if (FAILED(hr)) {
             std::cerr << "COM 初始化失败!" << std::endl;
             return 1;
         }
 
-        // --- 选择输出文件夹 ---
+        // 选择输出文件夹
         
         while (true) {
             std::wstring folder = SelectFolder();
@@ -362,17 +399,90 @@ int main() {
         // 2. 拼接输出绝对路径
         std::string finalOutputPath = "\"" + outFolder + "\\" + stemName + ".amv\"";
 
+
+
+        system("cls");
+        std::cout << "a ) 分辨率\n    0)120p\n    1)240p\n    2)480p\n    3)120p（竖向）\n    4)240p（竖向）\n    5)480p（竖向） " << std::endl;
+        std::cout << "请选择：";
+        char iii;
+        std::string px;
+        std::cin >> iii;
+        switch (iii) {
+        case '0':
+            px = "160:120";
+            break;
+        case '1':
+            px = "320:240";
+            break;
+        case '2':
+            px = "640:480";
+            break;        
+        case '3':
+             px = "120:160";
+             break;
+        case '4':
+             px = "240:320";
+             break;
+        case '5':
+             px = "480:640";
+             break;
+        default:
+            return 1;
+        
+        }
+        
+        system("cls");
+        std::cout << "b ) 帧率\n    0)25p\n    1)16p\n    2)30p" << std::endl;
+        std::cout << "请选择：";
+        std::string fps;
+        std::string blocksize;
+        std::cin >> iii;
+        switch (iii) {
+        case '0':
+            fps = "25";
+            blocksize = "882";
+            break;
+        case '1':
+            fps = "16";
+            blocksize = "1378";
+            break;
+        case '2':
+            fps = "30";
+            blocksize = "735";
+            break;
+        default:
+            return 1;
+        }
+        system("cls");
+        std::cout << "参数：" << px << "@" << fps << "fps"<< std::endl;
+
+
+
+
         // 3. 拼装 FFmpeg 参数
+        // 
+        //args = std::format(
+        //    R"(-y -i "{}" -vf "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2:black" -ar 22050 -ac 1 -r 25 -c:v amv -c:a adpcm_ima_amv -block_size 882 {})",
+        //    filename, finalOutputPath);
+        ////        args = std::format(
+        //    R"(-y -i "{}" -vf "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2:black" -strict -1 -ar 22050 -ac 1 -r 25 -fps_mode cfr -pix_fmt yuvj420p -c:v amv -c:a adpcm_ima_amv -block_size 882 "{}")",
+        //    filename, finalOutputPath);
         args = std::format(
-            R"(-y -i "{}" -vf "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2:black" -ar 22050 -ac 1 -r 25 -c:v amv -c:a adpcm_ima_amv -block_size 882 {})",
-            filename, finalOutputPath);
+            R"(-y -i "{}" -vf "scale={}:force_original_aspect_ratio=decrease,pad={}:(ow-iw)/2:(oh-ih)/2:black" -strict -1 -ar 22050 -ac 1 -r {} -fps_mode cfr -pix_fmt yuvj420p -c:v amv -c:a adpcm_ima_amv -block_size {} "{}")",
+            filename, px,px,fps,blocksize,finalOutputPath);
+        // 注意：此处ffmpeg硬编码22050采样率（单声道44100hz)
+        // block_size是 x=22050/fps , 32 <x <8192
+        // show两个选项：16/25fps,及对应1378 / 882（必须对应）
+        // 再show三个选项120p(160x120),240p(320x240),480p(640x480).160p,320p,640p(竖向的视频)
 
         
+        // std::cout << args;
+     
 
-        std::string otput = outFolder + "\\" + stemName + ".amv";
+        otput = outFolder + "\\" + stemName + ".amv";
         std::cout << "输出文件夹（输出名称 " << stemName << ".amv）: " << otput << std::endl;
-
-
+   
+        //std::cout << "输出格式："
 
         std::cout << "确定？(y/n) ";
         std::string ans;
@@ -390,49 +500,78 @@ int main() {
 
 
 
-
+    system("cls");
     // 执行ffmpeg
     std::string log;
-    std::cout << "args:" << args << std::endl;
+    std::cout << "\x1b[A                                                                ";
+    // std::cout << "args:" << args << std::endl;
+
+    auto t0 = std::chrono::steady_clock::now();
+
     int code = RunFFmpegWithProgress(
         "ffmpeg.exe",
         "ffprobe.exe",
         args,
         [](double percent, double cur, double total) {
-            printf("\r进度: %.1f%%  (%.1f / %.1f 秒)", percent, cur, total);
+            const int bar_width = 50;
+            int filled = (int)(percent / 100.0 * bar_width);
+            if (filled > bar_width) filled = bar_width;
+            if (filled < 0) filled = 0;
+
+            printf("\r[");
+            for (int i = 0; i < bar_width; i++) {
+                putchar(i < filled ? '=' : ' ');
+            }
+            printf("] %5.1f%%  (%.1f / %.1f 秒)\033[K", percent, cur, total);
             fflush(stdout);
         },
         &log);
+    auto t1 = std::chrono::steady_clock::now();
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(t1 - t0).count();
+    
 
     
   
 
     if (code == 0) {
-        std::cout << "转码成功！"<<std::endl;
+        std::cout << "\n转码成功！" << std::endl;
+        std::string ffmpegPath = "ffmpeg.exe";
+        std::string ffprobePath = "";                       // 留空 → 自动推断为 C:\tools\ffprobe.exe
+        std::string inputFile = filename;
+
+        float frames = GetVideoFrameCount(ffprobePath, ffmpegPath, inputFile);
+        std::cout << "总帧数: " << frames << std::endl;     // 例如 总帧数: 7200
+        std::cout << "耗时: " << ms << " ms\n";   // 整数毫秒
+        
+        std::cout << "速度：" << (frames / ms) * 1000.0 << "(frames / second)\n";
+
+
+        //std::cout <<"otput:" << otput << std::endl;
+        OpenAndSelectFile(Utf8ToWide(otput));
     }
     else {
-        printf("\n异常退出退出码: %d\n", code);
+        printf("\n异常退出码: %d\n", code);
     }
 
 
-    std::cout << log << std::endl;
+    // std::cout << log << std::endl;
     auto now = std::chrono::system_clock::now();
     auto secs = std::chrono::duration_cast<std::chrono::seconds>(
         now.time_since_epoch()).count();  
 
 
-    std::string fffname = "ffmpeg_log_" + std::to_string(secs) + ".txt";
+    std::string fffname = "mp4_to_amv_log_" + std::to_string(secs) + ".log";
 
     // 绝对路径
     std::string logFullPath = CurrentDir + "\\" + fffname;
 
-    std::cout << "log -> " << logFullPath << std::endl;
+    
 
     if (WriteTextFile(logFullPath, log)) {
-        std::cout << "written OK" << std::endl;
+        std::cout << "log -> " << logFullPath << std::endl;
     }
     else {
-        std::cout << "write failed" << std::endl;
+        std::cout << "log failed" << std::endl;
     }
 
     printf("\n退出码: %d\n", code);

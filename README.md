@@ -31,9 +31,9 @@ AMV（Anime Music Video）是许多老式 MP3/MP4 播放器支持的视频格式
 
 | 项目 | 要求 |
 |------|------|
-| 操作系统 | Windows 10 / 11（依赖 `shobjidl.h`、`IFileOpenDialog` 等 API） |
-| 编译器 | 支持 C++20（使用了 `std::format`）的 MSVC |
-| 依赖 | `ffmpeg.exe`、`ffprobe.exe` 需在 `PATH` 中可被找到 |
+| 操作系统 | 现代Windows（开发环境:Windows10 22H2 19045）|
+| 编译器 | 支持 C++20的 编译器（建议直接使用巨硬VS2026） |
+| 依赖 | `ffmpeg.exe`、`ffprobe.exe` 需在 `PATH`或当前目录 中可被找到（with_ffmpeg版本自带） |
 ---
 
 > 建议从 [BtbN](https://github.com/BtbN/FFmpeg-Builds/releases/) 下载 Windows 构建版，并将 `bin` 目录加入系统 `PATH`。
@@ -55,11 +55,9 @@ AMV（Anime Music Video）是许多老式 MP3/MP4 播放器支持的视频格式
 > ⚠️ **警告：MSVC 编译时必须携带 `/utf-8` 选项。**
 > 本文件包含 UTF-8 编码的中文字符串字面量与注释，若按本地代码页（如 GBK）解析 99% 会导致乱码或编译错误。
 
-使用 Visual Studio（MSVC）或 CMake 均可。示例（MSVC 命令行）：
+使用 Visual Studio 打开 src/x64目录下的```mp4-to-amv-by-ffmpeg.slnx``` ，用 Release 编译 
 
-```bat
-cl /std:c++20 /utf-8 /EHsc main.cpp /link ole32.lib oleaut32.lib shell32.lib uuid.lib
-```
+
 
 
 
@@ -100,11 +98,11 @@ FFprobe 版本 ：n9.0.2-33-g4cf298e66a-20261022
 
 
 
-## 已知限制
+## 限制
 
 - 仅支持 Windows 平台（依赖 Win32 API 与 COM 文件对话框，如果有大佬可以自己拿去改，反正写的也是依托）
-- 转码为同步阻塞执行，期间无法取消（除非关闭控制台）
-- 若 `ffprobe.exe` 不可用，进度条就会变成-1，但仍可完成转码
+- 转码是阻塞读取stderr，中途退出需要自行结束ffmpeg进程
+- 如果找不到 `ffprobe.exe` 那么就会``` [                                                  ]  -1.0%  (173.8 / 0.0 秒) ```
 - 输出文件名若与已有文件同名，将被 `-y` 参数直接覆盖，请留意
 
 
@@ -155,9 +153,9 @@ SOFTWARE.
 
 Copyright © 2026 [Zavian](https://github.com/Zavian-12). All rights reserved.
 本项目及其源代码、文档的著作权归 [Zavian](https://github.com/Zavian-12) 所有。
-未经书面许可，不得用于商业用途。
+未经书面许可，得用于商业用途,爱咋使咋使。
 
 ## 联系方式
-
+- readme版本20261128
 - 邮箱：`zavian@zavian.top`
 - 问题反馈：请提交 [Issue](https://github.com/Zavian-12/mp4-to-amv/issues)

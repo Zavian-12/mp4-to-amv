@@ -21,3 +21,7 @@ int RunFFmpegWithProgress(const std::string& ffmpegPath,
     const std::string& args,
     FFmpegProgressCallback onProgress,
     std::string* fullOutput = nullptr);
+
+int GetVideoFrameCount(const std::string& ffprobePath,
+    const std::string& ffmpegPath,   // 新增：用于兜底推断
+    const std::string& inputFile);
